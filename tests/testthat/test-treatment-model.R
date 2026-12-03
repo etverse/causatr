@@ -110,6 +110,60 @@ test_that("fit_treatment_model() on categorical treatment returns a multinomial 
   expect_equal(length(tm$alpha_hat), 4L)
 })
 
+test_that("categorical propensity fits converge to the multinomial MLE", {
+  d <- data.table::data.table(
+    A = stats::relevel(
+      factor(rep(c("control", "a", "b"), c(200, 100, 100))),
+      "control"
+    ),
+    x = c(
+      rep(1:0, c(80, 120)),
+      rep(1:0, c(60, 40)),
+      rep(1:0, c(30, 70))
+    )
+  )
+  expected <- c(
+    a = log((60 * 120) / (40 * 80)),
+    b = log((30 * 120) / (70 * 80))
+  )
+
+  tm <- fit_treatment_model(
+    d,
+    treatment = "A",
+    confounders = ~x,
+    model_fn = nnet::multinom
+  )
+
+  expect_lt(
+    max(abs(stats::coef(tm$model)[, "x"] - expected) / abs(expected)),
+    1e-6
+  )
+})
+
+test_that("non-converged multinomial propensity fits raise a classed error", {
+  d <- data.table::data.table(
+    A = factor(rep(c("control", "a", "b"), c(200, 100, 100))),
+    x = c(
+      rep(1:0, c(80, 120)),
+      rep(1:0, c(60, 40)),
+      rep(1:0, c(30, 70))
+    )
+  )
+
+  expect_error(
+    suppressWarnings(
+      fit_treatment_model(
+        d,
+        treatment = "A",
+        confounders = ~x,
+        model_fn = nnet::multinom,
+        maxit = 1
+      )
+    ),
+    class = "causatr_multinom_convergence"
+  )
+})
+
 test_that("fit_treatment_model() on 2-level factor returns categorical", {
   set.seed(11)
   dt <- data.table::data.table(
