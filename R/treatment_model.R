@@ -731,7 +731,29 @@ fit_categorical_density <- function(
   if (!"trace" %in% names(extra)) {
     extra$trace <- FALSE
   }
-  do.call(model_fn, c(base_args, extra))
+  is_multinom <- identical(model_fn, nnet::multinom)
+  if (is_multinom) {
+    if (!"reltol" %in% names(extra)) {
+      extra$reltol <- 1e-12
+    }
+    if (!"maxit" %in% names(extra)) {
+      extra$maxit <- 1000
+    }
+  }
+
+  model <- do.call(model_fn, c(base_args, extra))
+  if (is_multinom && model$convergence != 0L) {
+    rlang::abort(
+      paste0(
+        "The multinomial propensity model did not converge (code ",
+        model$convergence,
+        "). Increase `maxit` or adjust the model specification."
+      ),
+      class = "causatr_multinom_convergence",
+      .call = FALSE
+    )
+  }
+  model
 }
 
 
